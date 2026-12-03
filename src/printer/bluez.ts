@@ -20,7 +20,7 @@ export interface FoundDevice {
   address: string;
   name: string | null;
   rssi: number | null;
-  /** Looks like a cat printer of the MXW01 family, by name. */
+  /** Looks like a cat printer, by name. */
   printer_like: boolean;
 }
 
@@ -66,7 +66,7 @@ export async function bluetoothAvailable(): Promise<boolean> {
   try { await adapterPath(); return true; } catch { return false; }
 }
 
-const PRINTER_NAME = /mxw01|mx[0-9]{2}|gb0[1-3]|gt01|catprint|print/i;
+const PRINTER_NAME = /mxw01|mx[0-9]{2}|pd01|gb0[1-3]|gt01|catprint|print/i;
 
 function deviceFrom(path: string, props: Record<string, Variant>): FoundDevice {
   const name = (props.Name?.value ?? props.Alias?.value ?? null) as string | null;
@@ -100,9 +100,13 @@ export async function scan(seconds = 8): Promise<FoundDevice[]> {
 export interface Characteristic {
   write(data: Uint8Array, withResponse: boolean): Promise<void>;
   notify(handler: (data: Uint8Array) => void): Promise<void>;
+  /** Bytes one write without response may carry. */
+  maxWrite(): Promise<number>;
 }
 
 export interface Connection {
+  /** The advertised name; it tells which protocol the printer speaks. */
+  name: string | null;
   characteristic(uuid: string): Promise<Characteristic>;
   disconnect(): Promise<void>;
 }
@@ -228,7 +232,7 @@ export async function connect(address: string, attempts = CONNECT_ATTEMPTS): Pro
         props.removeListener("PropertiesChanged", onChange);
       }
       await waitForProperty(props, "org.bluez.Device1", "ServicesResolved", true, RESOLVE_TIMEOUT_MS);
-      return connection(path, obj);
+      return connection(path, obj, (seen.Name?.value as string | undefined) ?? null);
     } catch (error) {
       lastError = error;
       await new Promise((r) => setTimeout(r, 1000));
@@ -287,8 +291,9 @@ async function waitForProperty(props: ClientInterface, iface: string, name: stri
   });
 }
 
-function connection(path: string, deviceObj: ProxyObject): Connection {
+function connection(path: string, deviceObj: ProxyObject, name: string | null): Connection {
   return {
+    name,
     async characteristic(uuid) {
       const objects = await managedObjects();
       const charPath = Object.keys(objects).find(
@@ -307,6 +312,10 @@ function connection(path: string, deviceObj: ProxyObject): Connection {
             if (iface === "org.bluez.GattCharacteristic1" && changed.Value) handler(Uint8Array.from(changed.Value.value as number[]));
           });
           await ch.StartNotify();
+        },
+        async maxWrite() {
+          // MTU exists from BlueZ 5.62; 20 is what every BLE link carries.
+          try { return ((await props.Get("org.bluez.GattCharacteristic1", "MTU")) as Variant).value - 3; } catch { return 20; }
         },
       };
     },

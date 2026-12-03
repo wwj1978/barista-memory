@@ -4,6 +4,7 @@ import { getSetting, setSetting } from "../settings.js";
 import { renderShotReceipt, renderTestReceipt, receiptOptions, type Receipt, type ReceiptOptions } from "../receipt.js";
 import { connect, scan, bluetoothAvailable, type FoundDevice } from "./bluez.js";
 import { Mxw01, packRows, CONTROL_UUID, DATA_UUID, NOTIFY_UUID, DEFAULT_INTENSITY, type PrinterStatus } from "./mxw01.js";
+import { Gb01 } from "./gb01.js";
 
 /**
  * The receipt printer as the rest of the code sees it: settings, one print
@@ -58,16 +59,27 @@ export type PrintResult =
 
 let busy = false;
 
-async function withPrinter<T>(mac: string, fn: (printer: Mxw01) => Promise<T>, attempts?: number): Promise<T> {
+/** These speak the older protocol of gb01.ts; any other name is an MXW01. */
+const GB01_NAMES = /^(pd01|gb0[1-3]|gt01)/i;
+
+export function usesGb01(name: string | null): boolean {
+  return GB01_NAMES.test(name?.trim() ?? "");
+}
+
+async function withPrinter<T>(mac: string, fn: (printer: Mxw01 | Gb01) => Promise<T>, attempts?: number): Promise<T> {
   const link = await connect(mac, attempts);
   try {
-    const [control, data, notify] = await Promise.all([link.characteristic(CONTROL_UUID), link.characteristic(DATA_UUID), link.characteristic(NOTIFY_UUID)]);
+    const gb01 = usesGb01(link.name);
+    const [control, notify] = await Promise.all([link.characteristic(CONTROL_UUID), link.characteristic(NOTIFY_UUID)]);
+    // Only the MXW01 has a separate characteristic for image data.
+    const data = gb01 ? control : await link.characteristic(DATA_UUID);
     let handler: ((d: Uint8Array) => void) | null = null;
-    const printer = new Mxw01({
-      writeControl: (d) => control.write(d, false),
-      writeData: (d) => data.write(d, false),
-      onNotify: (h) => { handler = h; },
-    });
+    const transport = {
+      writeControl: (d: Uint8Array) => control.write(d, false),
+      writeData: (d: Uint8Array) => data.write(d, false),
+      onNotify: (h: (d: Uint8Array) => void) => { handler = h; },
+    };
+    const printer = gb01 ? new Gb01(transport, await control.maxWrite()) : new Mxw01(transport);
     await notify.notify((d) => handler?.(d));
     return await fn(printer);
   } finally {

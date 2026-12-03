@@ -62,6 +62,21 @@ For a later integration: Barista already has a power setting,
 the MXW01. PD01 energy is 16-bit (`0x0000`-`0xffff`), so the stored value
 cannot be passed through unchanged.
 
+## A real receipt through the app's driver
+
+The first receipt, at energy `0x8000`, was legible but faint; `0xc000` was
+chosen and is what the app's default `print_intensity` (93) now gives a PD01.
+
+`print_receipt.mjs` renders a made-up shot with the app's renderer and sends it
+with `src/printer/gb01.ts`; `bridge.py` stands in for BlueZ. Run
+`npm run build` in the repository root first.
+
+```sh
+node --no-warnings print_receipt.mjs /tmp/receipt.png          # preview only
+node --no-warnings print_receipt.mjs /tmp/receipt.png --print  # uses paper
+node --no-warnings print_receipt.mjs /tmp/receipt.png --print 174  # stronger (default is 93)
+```
+
 All received notifications are logged as raw hexadecimal bytes. The legacy
 frame layout and command values follow the CC0 protocol reference in
 [NaitLee/Cat-Printer](https://github.com/NaitLee/Cat-Printer/blob/main/printer_lib/commander.py)
