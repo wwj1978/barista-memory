@@ -1,0 +1,2 @@
+bleak>=0.22,<2
+pyobjc-framework-CoreBluetooth>=10; sys_platform == "darwin"
