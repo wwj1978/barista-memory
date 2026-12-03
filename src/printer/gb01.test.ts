@@ -96,3 +96,10 @@ test("a printer that stays busy leaves the print unconfirmed", async () => {
   const { link } = fake([0x00, 0x80]);
   assert.equal((await new Gb01(link, 245, TIMING).print(ROWS, 2)).completed, false);
 });
+
+test("a link lost after the last image row still counts as printed, one lost before does not", async () => {
+  // At 245 bytes a write is a frame: eight before the image, two rows, then the tail.
+  const dropAt = (write: number) => fake([0], (n) => { if (n === write) throw new Error("link lost"); });
+  assert.deepEqual(await new Gb01(dropAt(11).link, 245, TIMING).print(ROWS, 2), { lines: 2, completed: false });
+  await assert.rejects(new Gb01(dropAt(10).link, 245, TIMING).print(ROWS, 2), /link lost/);
+});

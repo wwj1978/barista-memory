@@ -15,6 +15,8 @@ const CONNECT_TIMEOUT_MS = 45000;
 /** Some adapters refuse a connection started the instant discovery stops. */
 const SETTLE_AFTER_SCAN_MS = 1000;
 const RESOLVE_TIMEOUT_MS = 15000;
+/** With less than this left before a caller's deadline, no new attempt starts. */
+const MIN_ATTEMPT_MS = 3000;
 
 export interface FoundDevice {
   address: string;
@@ -186,13 +188,16 @@ async function describeStack(adapter: string, device: ProxyObject): Promise<stri
   }
 }
 
-export async function connect(address: string, attempts = CONNECT_ATTEMPTS): Promise<Connection> {
+export async function connect(address: string, attempts = CONNECT_ATTEMPTS, deadline = Infinity): Promise<Connection> {
+  // Every wait below is cut to what is left until the caller's deadline.
+  const within = (ms: number) => Math.max(0, Math.min(ms, deadline - Date.now()));
   const adapter = await adapterPath();
   const path = devicePath(adapter, address);
   let lastError: unknown = null;
   for (let attempt = 1; attempt <= attempts; attempt++) {
+    if (attempt > 1 && deadline - Date.now() < MIN_ATTEMPT_MS) break;
     try {
-      const seen = await waitForAdvertising(adapter, path, attempt === 1 ? 8000 : 4000);
+      const seen = await waitForAdvertising(adapter, path, within(attempt === 1 ? 8000 : 4000));
       if (!seen) throw new Error("not advertising: the printer is asleep or off — switch it on and try again");
       await new Promise((r) => setTimeout(r, SETTLE_AFTER_SCAN_MS));
       const obj = await systemBus().getProxyObject(BLUEZ, path);
@@ -220,7 +225,7 @@ export async function connect(address: string, attempts = CONNECT_ATTEMPTS): Pro
         // an unhandled rejection.
         const reply = connectOverLe(obj, device, props, note);
         reply.catch(() => {});
-        await withTimeout(Promise.race([reply, whenResolved]), CONNECT_TIMEOUT_MS, "connect");
+        await withTimeout(Promise.race([reply, whenResolved]), within(CONNECT_TIMEOUT_MS), "connect");
       } catch (error) {
         // Cancel the pending request, or the next attempt gets InProgress.
         device.Disconnect().catch(() => {});
@@ -231,7 +236,7 @@ export async function connect(address: string, attempts = CONNECT_ATTEMPTS): Pro
       } finally {
         props.removeListener("PropertiesChanged", onChange);
       }
-      await waitForProperty(props, "org.bluez.Device1", "ServicesResolved", true, RESOLVE_TIMEOUT_MS);
+      await waitForProperty(props, "org.bluez.Device1", "ServicesResolved", true, within(RESOLVE_TIMEOUT_MS));
       return connection(path, obj, (seen.Name?.value as string | undefined) ?? null);
     } catch (error) {
       lastError = error;

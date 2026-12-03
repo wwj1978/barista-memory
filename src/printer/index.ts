@@ -66,8 +66,33 @@ export function usesGb01(name: string | null): boolean {
   return GB01_NAMES.test(name?.trim() ?? "");
 }
 
-async function withPrinter<T>(mac: string, fn: (printer: Mxw01 | Gb01) => Promise<T>, attempts?: number): Promise<T> {
-  const link = await connect(mac, attempts);
+/** connect() makes three attempts of its own, so one retry here is six in all. */
+const ABORT_RETRIES = 1;
+const ABORT_PAUSE_MS = 2000;
+/** For all attempts together; the margin to 30 s covers cleanup after the last. */
+const CONNECT_BUDGET_MS = 27_000;
+
+/**
+ * BlueZ drops a connection attempt with le-connection-abort-by-local now and
+ * then, and a later one goes through. Wraps connecting only: repeating
+ * anything after data was sent could print a receipt twice.
+ */
+export async function retryAborted<T>(open: () => Promise<T>, deadline = Infinity, pauseMs = ABORT_PAUSE_MS): Promise<T> {
+  for (let retry = 0; ; retry++) {
+    try {
+      return await open();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const late = Date.now() + pauseMs >= deadline;
+      if (retry >= ABORT_RETRIES || late || !message.includes("le-connection-abort-by-local")) throw error;
+      console.error(`printer: connection aborted, retry ${retry + 1}/${ABORT_RETRIES}`);
+      await new Promise((r) => setTimeout(r, pauseMs));
+    }
+  }
+}
+
+async function withPrinter<T>(mac: string, fn: (printer: Mxw01 | Gb01) => Promise<T>, open = () => connect(mac)): Promise<T> {
+  const link = await open();
   try {
     const gb01 = usesGb01(link.name);
     const [control, notify] = await Promise.all([link.characteristic(CONTROL_UUID), link.characteristic(NOTIFY_UUID)]);
@@ -95,7 +120,10 @@ async function printReceipt(db: DatabaseSync, receipt: Receipt): Promise<PrintRe
   busy = true;
   try {
     const rows = packRows(receipt.raster.black, receipt.raster.width, receipt.raster.height);
-    const result = await withPrinter(settings.mac, (p) => p.print(rows, receipt.raster.height, settings.intensity));
+    const result = await withPrinter(settings.mac, (p) => p.print(rows, receipt.raster.height, settings.intensity), () => {
+      const deadline = Date.now() + CONNECT_BUDGET_MS;
+      return retryAborted(() => connect(settings.mac, undefined, deadline), deadline);
+    });
     return { ok: true, ...result };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -126,7 +154,7 @@ export async function printerStatus(db: DatabaseSync): Promise<{ ok: true; statu
   try {
     // One attempt: this answers a button in the UI, which must come back
     // within the ingress proxy's patience; printing itself keeps retrying.
-    return { ok: true, status: await withPrinter(settings.mac, (p) => p.status(), 1) };
+    return { ok: true, status: await withPrinter(settings.mac, (p) => p.status(), () => connect(settings.mac, 1)) };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error(`printer: ${settings.mac}: ${message}`);

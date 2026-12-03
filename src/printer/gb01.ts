@@ -40,6 +40,9 @@ export function frame(id: number, payload: ArrayLike<number>): Uint8Array {
   return out;
 }
 
+/** Lattice end, feed speed, feed, state: what printJob puts after the last row. */
+const FRAMES_AFTER_IMAGE = 4;
+
 /** A whole print job, frame by frame. */
 export function printJob(rows: Uint8Array, energy: number): Uint8Array[] {
   const state = () => frame(CMD.STATE, [0]);
@@ -139,14 +142,22 @@ export class Gb01 {
     const flags = await this.ask(first);
     if (flags === null) throw new Error("printer did not answer the state request");
     if (flags & ~STATE_BUSY) throw new Error(`printer not ready (state 0x${flags.toString(16)}; paper? lid? battery?)`);
-    for (const f of rest) await this.send(f);
+    const imageEnd = rest.length - FRAMES_AFTER_IMAGE;
+    for (const f of rest.slice(0, imageEnd)) await this.send(f);
 
-    // Disconnecting while it still prints could cut the receipt short.
-    const deadline = Date.now() + this.timing.completeTimeoutMs;
-    while (Date.now() < deadline) {
-      await new Promise((r) => setTimeout(r, this.timing.pollMs));
-      const now = await this.ask(frame(CMD.STATE, [0]));
-      if (now !== null && !(now & STATE_BUSY)) return { lines: lineCount, completed: true };
+    // The whole image is with the printer now. A failure from here on must
+    // not report the print as failed: the caller would print it a second time.
+    try {
+      for (const f of rest.slice(imageEnd)) await this.send(f);
+      // Disconnecting while it still prints could cut the receipt short.
+      const deadline = Date.now() + this.timing.completeTimeoutMs;
+      while (Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, this.timing.pollMs));
+        const now = await this.ask(frame(CMD.STATE, [0]));
+        if (now !== null && !(now & STATE_BUSY)) return { lines: lineCount, completed: true };
+      }
+    } catch (error) {
+      console.error(`printer: image sent, completion not confirmed: ${error instanceof Error ? error.message : error}`);
     }
     return { lines: lineCount, completed: false };
   }
