@@ -36,4 +36,6 @@ VOLUME ["/data"]
 EXPOSE 8080
 HEALTHCHECK --interval=60s --timeout=5s --start-period=20s \
   CMD wget -qO- http://127.0.0.1:8080/api/version >/dev/null || exit 1
-CMD ["node", "dist/main.js"]
+# Through sh, not the executable bit: a copy over a network share loses it.
+COPY run.sh ./
+CMD ["sh", "/app/run.sh", "node", "dist/main.js"]
