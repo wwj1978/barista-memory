@@ -6,7 +6,8 @@ import type { DatabaseSync } from "node:sqlite";
 import { currentSetup, type ShotContextRow } from "../db/db.js";
 import { listProfiles, getProfile, fetchRawSettings } from "../device/client.js";
 import { liveStatus } from "../liveStatus.js";
-import { printShot, printerStatus } from "../printer/index.js";
+import { printShot, printNote, printerStatus } from "../printer/index.js";
+import { NOTE_MAX_CHARS, NOTE_MAX_ITEMS } from "../receipt.js";
 import { loadArchivedShot } from "../shots.js";
 import { saveProfileMerged, planProfileSave, type ProfileSpec, selectProfileOnMachine } from "../profiles.js";
 import { recordEvent, listEvents, eraOf, EVENT_KINDS } from "../events.js";
@@ -358,6 +359,22 @@ export const TOOLS: Tool[] = [
     name: "print_receipt",
     description: "Print a receipt for a shot on the Bluetooth thermal printer (facts, curve, rating). Defaults to the latest coffee.",
     inputSchema: { type: "object", properties: { shot_id: { type: "number" } } },
+  },
+  {
+    name: "print_note",
+    description:
+      "Print a note on the receipt printer that has nothing to do with coffee: a shopping list, a message for someone at home, " +
+      "a reminder. Give items for a list (each printed with a box to tick off), text for a message, or both. The strip is 58 mm " +
+      `wide, about 30 characters a line; at most ${NOTE_MAX_ITEMS} items and ${NOTE_MAX_CHARS} characters. Print only when asked to.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        title: { type: "string", description: "Heading, e.g. 'Zakupy' or 'Dla Michaliny' (optional)" },
+        text: { type: "string", description: "Message text; newlines are kept" },
+        items: { type: "array", items: { type: "string" }, description: "List entries, one per line with a checkbox" },
+        from: { type: "string", description: "Signature printed under the note (optional)" },
+      },
+    },
   },
   {
     name: "printer_status",
@@ -724,6 +741,14 @@ export async function callTool(db: DatabaseSync, name: string, args: ToolArgs): 
         if (id == null) return fail("No shot to print", "NO_SHOT");
         const result = await printShot(db, id);
         return result.ok ? ok({ shot_id: id, ...result }) : fail(result.message, result.code);
+      }
+
+      case "print_note": {
+        const result = await printNote(db, {
+          title: args?.title as string | undefined, text: args?.text as string | undefined,
+          items: args?.items as string[] | undefined, from: args?.from as string | undefined,
+        });
+        return result.ok ? ok(result) : fail(result.message, result.code);
       }
 
       case "printer_status": {

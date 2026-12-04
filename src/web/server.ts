@@ -9,7 +9,7 @@ import { config } from "../config.js";
 import { openDatabase, currentSetup, type ShotContextRow } from "../db/db.js";
 import { listProfiles, getProfile, fetchRawSettings } from "../device/client.js";
 import { renderShotReceipt } from "../receipt.js";
-import { printShot, printTest, printerStatus, printerSettings, updatePrinterSettings, findPrinters } from "../printer/index.js";
+import { printShot, printNote, printTest, printerStatus, printerSettings, updatePrinterSettings, findPrinters } from "../printer/index.js";
 import { bluetoothAvailable } from "../printer/bluez.js";
 import { exportArchive, importArchive } from "../transfer.js";
 import { liveStatus, machineReachable } from "../liveStatus.js";
@@ -320,6 +320,15 @@ route("POST", "/api/printer/scan", async (_req, res) => {
 route("POST", "/api/printer/test", async (_req, res) => {
   const result = await printTest(db);
   json(res, result.ok ? 200 : 502, result);
+});
+
+// For Home Assistant's rest_command (shopping list, household messages):
+// reached on the Supervisor's internal network, like the rest of the API.
+route("POST", "/api/print/note", async (req, res) => {
+  let body: unknown;
+  try { body = await readJson(req); } catch { return json(res, 400, { ok: false, code: "BAD_JSON", message: "Body is not JSON" }); }
+  const result = await printNote(db, (body ?? {}) as any);
+  json(res, result.ok ? 200 : result.code === "BAD_NOTE" ? 400 : result.code === "BUSY" ? 409 : 502, result);
 });
 
 route("GET", "/api/printer/status", async (_req, res) => {

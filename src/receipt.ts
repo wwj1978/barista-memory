@@ -350,3 +350,104 @@ export async function renderTestReceipt(lang: "cs" | "en" = config.lang, db?: Da
   svg.y += 12;
   return rasterise(svg.render());
 }
+
+/**
+ * Free text for the household — a shopping list, a message left for someone —
+ * printed by the same printer the receipts use. Not about coffee at all; it
+ * lives here because the strip, fonts and rasteriser are the receipt's.
+ */
+export interface Note {
+  title?: string;
+  /** Paragraphs; a newline starts a new line on paper. */
+  text?: string;
+  /** Printed one per line with an empty box to tick off. */
+  items?: string[];
+  /** Signature, printed right-aligned under the text. */
+  from?: string;
+}
+
+export const NOTE_MAX_CHARS = 2000;
+export const NOTE_MAX_ITEMS = 80;
+
+export type NoteCheck = { ok: true; note: Required<Note> } | { ok: false; message: string };
+
+/**
+ * Trims and bounds a note. The limits keep a runaway call (an assistant
+ * dumping a whole to-do history) from feeding metres of paper.
+ */
+export function checkNote(input: Note | null | undefined): NoteCheck {
+  const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  const title = str(input?.title);
+  const text = str(input?.text).replace(/\r\n?/g, "\n");
+  const items = Array.isArray(input?.items) ? input!.items.map(str).filter(Boolean) : [];
+  const from = str(input?.from);
+  if (!text && !items.length && !title) return { ok: false, message: "Nothing to print: give text, items or a title" };
+  if (items.length > NOTE_MAX_ITEMS) return { ok: false, message: `At most ${NOTE_MAX_ITEMS} items` };
+  if (title.length + text.length + from.length + items.join("").length > NOTE_MAX_CHARS) {
+    return { ok: false, message: `At most ${NOTE_MAX_CHARS} characters in all` };
+  }
+  return { ok: true, note: { title, text, items, from } };
+}
+
+/** Like wrap(), but splits a word longer than a line instead of letting it run off the paper. */
+function wrapHard(text: string, size: number, maxWidth: number): string[] {
+  const max = Math.max(8, Math.floor(maxWidth / (size * 0.52)));
+  const words = text.split(/\s+/).filter(Boolean).flatMap((w) => {
+    const parts: string[] = [];
+    for (let i = 0; i < w.length; i += max) parts.push(w.slice(i, i + max));
+    return parts;
+  });
+  return words.length ? wrap(words.join(" "), size, maxWidth) : [""];
+}
+
+/** Day and time as digits, so it reads the same whatever the receipt language. */
+function stamp(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()} · ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+export async function renderNoteReceipt(note: Required<Note>, when = new Date()): Promise<Receipt> {
+  const svg = new Svg();
+  const body = 20, lineGap = 7;
+  svg.y = 4;
+  if (note.title) svg.centered(note.title, 28, 600, 4);
+  svg.y += 18;
+  svg.text(RECEIPT_WIDTH / 2, svg.y, stamp(when), 14, { anchor: "middle" });
+  svg.y += 2;
+  svg.rule();
+
+  if (note.text) {
+    for (const paragraph of note.text.split("\n")) {
+      for (const line of wrapHard(paragraph, body, RECEIPT_WIDTH - 2 * M)) {
+        svg.y += body;
+        svg.text(M, svg.y, line, body);
+        svg.y += lineGap;
+      }
+    }
+  }
+
+  if (note.items.length) {
+    if (note.text) svg.y += 10;
+    const box = 16, indent = M + box + 12;
+    for (const item of note.items) {
+      svg.y += 8;
+      const lines = wrapHard(item, body, RECEIPT_WIDTH - indent - M);
+      // The box sits on the first line's x-height, not its baseline.
+      svg.raw(`<rect x="${M + 1}" y="${svg.y + 3}" width="${box}" height="${box}" fill="#fff" stroke="#000" stroke-width="2"/>`);
+      for (const line of lines) {
+        svg.y += body;
+        svg.text(indent, svg.y, line, body);
+        svg.y += lineGap;
+      }
+    }
+  }
+
+  if (note.from) {
+    svg.y += 14;
+    svg.text(RECEIPT_WIDTH - M, svg.y + 18, `— ${note.from}`, 18, { weight: 600, anchor: "end" });
+    svg.y += 24;
+  }
+  // Feed past the tear bar.
+  svg.y += 40;
+  return rasterise(svg.render());
+}

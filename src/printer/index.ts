@@ -1,7 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { config } from "../config.js";
 import { getSetting, setSetting } from "../settings.js";
-import { renderShotReceipt, renderTestReceipt, receiptOptions, type Receipt, type ReceiptOptions } from "../receipt.js";
+import { renderShotReceipt, renderTestReceipt, renderNoteReceipt, checkNote, receiptOptions, type Note, type Receipt, type ReceiptOptions } from "../receipt.js";
 import { connect, scan, bluetoothAvailable, type FoundDevice } from "./bluez.js";
 import { Mxw01, packRows, CONTROL_UUID, DATA_UUID, NOTIFY_UUID, DEFAULT_INTENSITY, type PrinterStatus } from "./mxw01.js";
 import { Gb01 } from "./gb01.js";
@@ -55,7 +55,7 @@ export function updatePrinterSettings(db: DatabaseSync, change: SettingsChange):
 
 export type PrintResult =
   | { ok: true; lines: number; completed: boolean }
-  | { ok: false; code: "NO_PRINTER" | "NO_BLUETOOTH" | "BUSY" | "NOT_FOUND" | "PRINT_FAILED"; message: string };
+  | { ok: false; code: "NO_PRINTER" | "NO_BLUETOOTH" | "BUSY" | "NOT_FOUND" | "BAD_NOTE" | "PRINT_FAILED"; message: string };
 
 let busy = false;
 
@@ -143,6 +143,13 @@ export async function printShot(db: DatabaseSync, shotId: number): Promise<Print
 
 export async function printTest(db: DatabaseSync): Promise<PrintResult> {
   return printReceipt(db, await renderTestReceipt(printerSettings(db).lang, db));
+}
+
+/** A shopping list or a message for the household, on the receipt printer. */
+export async function printNote(db: DatabaseSync, input: Note): Promise<PrintResult> {
+  const checked = checkNote(input);
+  if (!checked.ok) return { ok: false, code: "BAD_NOTE", message: checked.message };
+  return printReceipt(db, await renderNoteReceipt(checked.note));
 }
 
 export async function printerStatus(db: DatabaseSync): Promise<{ ok: true; status: PrinterStatus } | { ok: false; code: string; message: string }> {
