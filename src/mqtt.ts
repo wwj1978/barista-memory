@@ -223,7 +223,7 @@ export function startMqtt(db: DatabaseSync, version: string, log: (line: string)
             receipt_url: config.webUrl ? `${config.webUrl}/api/shots/${last.id}/receipt.png` : null,
           }
         : null,
-      printer: { configured: printerSettings(dbNow).mac !== "", print_each_shot: printerSettings(dbNow).print_each_shot },
+      printer: { configured: printerSettings(dbNow).mac !== "" || printerSettings(dbNow).device !== "", print_each_shot: printerSettings(dbNow).print_each_shot },
       // The bag being ground from: remaining grams and days, from bag_g on
       // the coffee minus the doses pulled since its roast-date period opened.
       coffee: currentStock(dbNow),

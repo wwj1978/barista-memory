@@ -44,6 +44,10 @@ export const config = {
   webUrl: (process.env.GAGGIMATE_WEB_URL ?? "").replace(/\/$/, ""),
   /** Bluetooth address of the receipt printer (MXW01 class). Settings in the DB override. */
   printerMac: process.env.GAGGIMATE_PRINTER_MAC ?? "",
+  /** Device file of an ESC/POS receipt printer, e.g. /dev/usb/lp0. Set = it is used instead of Bluetooth. */
+  printerDevice: process.env.GAGGIMATE_PRINTER_DEVICE ?? "",
+  /** Print width in dots of the ESC/POS printer: 576 for 80 mm paper, 384 for 58 mm. */
+  printerWidthPx: Number(process.env.GAGGIMATE_PRINTER_WIDTH ?? 576),
   /** Warm-up percent at which the "ready" sensor turns on. */
   readyPct: Number(process.env.GAGGIMATE_READY_PCT ?? 85),
   /**

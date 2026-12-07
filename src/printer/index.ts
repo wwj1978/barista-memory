@@ -1,10 +1,11 @@
 import type { DatabaseSync } from "node:sqlite";
 import { config } from "../config.js";
 import { getSetting, setSetting } from "../settings.js";
-import { renderShotReceipt, renderTestReceipt, renderNoteReceipt, checkNote, receiptOptions, type Note, type Receipt, type ReceiptOptions } from "../receipt.js";
+import { renderShotReceipt, renderTestReceipt, renderNoteReceipt, checkNote, receiptOptions, rasterise, type Note, type Receipt, type ReceiptOptions } from "../receipt.js";
 import { connect, scan, bluetoothAvailable, type FoundDevice } from "./bluez.js";
 import { Mxw01, packRows, CONTROL_UUID, DATA_UUID, NOTIFY_UUID, DEFAULT_INTENSITY, type PrinterStatus } from "./mxw01.js";
 import { Gb01 } from "./gb01.js";
+import { packRowsMsb, printJob as escposJob, writeToDevice, deviceStatus } from "./escpos.js";
 
 /**
  * The receipt printer as the rest of the code sees it: settings, one print
@@ -15,6 +16,8 @@ import { Gb01 } from "./gb01.js";
 
 export interface PrinterSettings {
   mac: string;
+  /** Device file of an ESC/POS printer; when set, it is used and Bluetooth is not. */
+  device: string;
   print_each_shot: boolean;
   intensity: number;
   lang: "cs" | "en";
@@ -24,6 +27,7 @@ export interface PrinterSettings {
 export function printerSettings(db: DatabaseSync): PrinterSettings {
   return {
     mac: getSetting(db, "printer_mac", config.printerMac).toUpperCase(),
+    device: getSetting(db, "printer_device", config.printerDevice).trim(),
     print_each_shot: getSetting(db, "print_each_shot", "0") === "1",
     intensity: Number(getSetting(db, "print_intensity", String(DEFAULT_INTENSITY))),
     lang: (getSetting(db, "receipt_lang", config.lang) === "cs" ? "cs" : "en"),
@@ -32,7 +36,7 @@ export function printerSettings(db: DatabaseSync): PrinterSettings {
 }
 
 type SettingsChange = Partial<{
-  mac: string | null; print_each_shot: boolean; intensity: number; lang: string;
+  mac: string | null; device: string | null; print_each_shot: boolean; intensity: number; lang: string;
   cafe_name: string; cafe_tagline: string; thanks: string; greetings: string; web_url: string; show_chart: boolean; show_qr: boolean; auto_caption: boolean;
 }>;
 
@@ -47,6 +51,7 @@ export function updatePrinterSettings(db: DatabaseSync, change: SettingsChange):
   if (change.show_qr !== undefined) setSetting(db, "receipt_qr", change.show_qr ? "1" : "0");
   if (change.auto_caption !== undefined) setSetting(db, "receipt_auto_caption", change.auto_caption ? "1" : "0");
   if (change.mac !== undefined) setSetting(db, "printer_mac", change.mac ? change.mac.trim().toUpperCase() : null);
+  if (change.device !== undefined) setSetting(db, "printer_device", change.device ? change.device.trim() : null);
   if (change.print_each_shot !== undefined) setSetting(db, "print_each_shot", change.print_each_shot ? "1" : "0");
   if (change.intensity !== undefined) setSetting(db, "print_intensity", String(Math.max(0, Math.min(255, Math.round(change.intensity)))));
   if (change.lang !== undefined) setSetting(db, "receipt_lang", change.lang === "cs" ? "cs" : "en");
@@ -112,8 +117,29 @@ async function withPrinter<T>(mac: string, fn: (printer: Mxw01 | Gb01) => Promis
   }
 }
 
+/** An ESC/POS printer on a device file: the receipt is drawn again at the paper's width, not stretched. */
+async function printEscPos(device: string, receipt: Receipt): Promise<PrintResult> {
+  if (busy) return { ok: false, code: "BUSY", message: "A print is already running" };
+  busy = true;
+  try {
+    const wide = await rasterise(receipt.svg, config.printerWidthPx);
+    const { black, width, height } = wide.raster;
+    const rows = packRowsMsb(black, width, height);
+    await writeToDevice(device, escposJob(rows, width / 8, height));
+    // The kernel took every byte; the printer cannot be asked whether it finished.
+    return { ok: true, lines: height, completed: true };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`printer: ${device}: ${message}`);
+    return { ok: false, code: "PRINT_FAILED", message };
+  } finally {
+    busy = false;
+  }
+}
+
 async function printReceipt(db: DatabaseSync, receipt: Receipt): Promise<PrintResult> {
   const settings = printerSettings(db);
+  if (settings.device) return printEscPos(settings.device, receipt);
   if (!settings.mac) return { ok: false, code: "NO_PRINTER", message: "No printer address set" };
   if (!(await bluetoothAvailable())) return { ok: false, code: "NO_BLUETOOTH", message: "No Bluetooth adapter reachable (BlueZ over D-Bus)" };
   if (busy) return { ok: false, code: "BUSY", message: "A print is already running" };
@@ -154,6 +180,14 @@ export async function printNote(db: DatabaseSync, input: Note): Promise<PrintRes
 
 export async function printerStatus(db: DatabaseSync): Promise<{ ok: true; status: PrinterStatus } | { ok: false; code: string; message: string }> {
   const settings = printerSettings(db);
+  if (settings.device) {
+    try {
+      return { ok: true, status: await deviceStatus(settings.device) };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return { ok: false, code: "UNREACHABLE", message };
+    }
+  }
   if (!settings.mac) return { ok: false, code: "NO_PRINTER", message: "No printer address set" };
   if (!(await bluetoothAvailable())) return { ok: false, code: "NO_BLUETOOTH", message: "No Bluetooth adapter reachable" };
   if (busy) return { ok: false, code: "BUSY", message: "A print is running" };

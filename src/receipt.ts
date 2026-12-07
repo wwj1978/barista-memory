@@ -214,10 +214,11 @@ export interface Receipt {
   raster: { black: Uint8Array; width: number; height: number };
 }
 
-async function rasterise(svgText: string): Promise<Receipt> {
+/** `targetWidth` rescales the drawing; the layout stays that of RECEIPT_WIDTH. */
+export async function rasterise(svgText: string, targetWidth = RECEIPT_WIDTH): Promise<Receipt> {
   await ensureWasm();
   const resvg = new Resvg(svgText, {
-    fitTo: { mode: "width", value: RECEIPT_WIDTH },
+    fitTo: { mode: "width", value: targetWidth },
     background: "#ffffff",
     font: { fontBuffers: FONTS.map((f) => readFileSync(f)), defaultFontFamily: "Inter", loadSystemFonts: false },
   });

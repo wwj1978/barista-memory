@@ -23,3 +23,9 @@ configuration:
   mcp_token:
     name: MCP token (optional)
     description: Enables the MCP endpoint for AI assistants at http://<home-assistant-ip>:8080/mcp (map port 8080 in the Network section). Choose a long random string; clients send it as a Bearer token.
+  printer_device:
+    name: USB printer device (optional)
+    description: Device file of an ESC/POS receipt printer, e.g. /dev/usb/lp0. When set, it is used instead of the Bluetooth printer. Empty = Bluetooth.
+  printer_width:
+    name: Printer width (dots)
+    description: 576 for 80 mm paper, 384 for 58 mm. Used with the USB printer only.
