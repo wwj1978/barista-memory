@@ -315,6 +315,8 @@
   "receipt.greetings_ph": "Life is too short for bad espresso.",
   "receipt.web_url": "Web address for the QR code",
   "receipt.break_hint": "A | in the text forces a line break on the receipt.",
+  "shot.machine_heated": "heated for {d}",
+  "machine.warm_label": "warm-up",
   "receipt.show_chart": "Chart",
   "receipt.show_qr": "QR code",
   "receipt.preview": "Preview of the last receipt",
