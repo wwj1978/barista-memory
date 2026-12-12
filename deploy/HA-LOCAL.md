@@ -66,7 +66,7 @@ The steps below are what it does, by hand.
    Or from the SSH session:
 
    ```bash
-   ssh "$HA_SSH" 'ha addons reload && ha addons update local_barista_memory_pd01'
+   ssh "$HA_SSH" 'ha store reload && sleep 8 && ha addons update local_barista_memory_pd01'
    ```
 
    If you did not change `version` (a rebuild of the same code), use

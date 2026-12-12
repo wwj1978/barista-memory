@@ -68,7 +68,7 @@ echo "files sent to $HA_SSH:$HA_DIR"
 if [ "$have" = "$version" ]; then
   ssh "$HA_SSH" "ha addons rebuild $HA_SLUG"
 else
-  ssh "$HA_SSH" "ha addons reload >/dev/null && ha addons update $HA_SLUG"
+  ssh "$HA_SSH" "ha store reload >/dev/null && sleep 8 && ha addons update $HA_SLUG"
 fi
 now="$(ssh "$HA_SSH" "ha addons info $HA_SLUG | sed -n 's/^\(state\|version\): *//p'" | paste -sd' ' -)"
 echo "add-on now: $now"
