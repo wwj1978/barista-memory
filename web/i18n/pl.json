@@ -314,6 +314,7 @@
   "receipt.greetings": "Własne powitania (po jednym w wierszu; puste = wbudowane)",
   "receipt.greetings_ph": "Życie jest za krótkie na złe espresso.",
   "receipt.web_url": "Adres WWW do kodu QR",
+  "receipt.break_hint": "Znak | w tekście wymusza złamanie wiersza na paragonie.",
   "receipt.show_chart": "Wykres",
   "receipt.show_qr": "Kod QR",
   "receipt.preview": "Podgląd ostatniego paragonu",

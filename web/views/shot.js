@@ -198,7 +198,7 @@ export async function renderShot(view, [id]) {
         <div class="field" style="margin-top:12px"><label>${t("shot.note")}</label><textarea id="note" rows="3" placeholder="${t("shot.note_placeholder")}">${c.taste_note ?? ""}</textarea></div>
         <div class="field" style="margin-top:12px"><label>${t("shot.caption")}</label>
           <div class="row"><input id="caption" maxlength="160" value="${esc(data.caption?.text ?? "")}" placeholder="${t("shot.caption_placeholder")}" style="flex:1">${assistant.enabled ? `<button class="btn sm ghost" id="caption-suggest">${t("shot.caption_suggest")}</button>` : ""}</div>
-          <p class="faint small">${t("shot.caption_hint")}</p></div>
+          <p class="faint small">${t("shot.caption_hint")} ${t("receipt.break_hint")}</p></div>
         <div class="row" style="margin-top:10px"><button class="btn primary sm" id="save">${t("shot.save")}</button></div>
         ${deviceNoteLine(data.device_notes)}
       </section>

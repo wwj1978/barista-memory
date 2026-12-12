@@ -123,6 +123,11 @@ function wrap(text: string, size: number, maxWidth: number, em = 0.52): string[]
   return lines;
 }
 
+/** Lines of a centred text: "|" forces a break, and each piece still wraps by itself when too long. */
+export function centeredLines(text: string, size: number): string[] {
+  return text.split("|").flatMap((part) => wrap(part.trim(), size, RECEIPT_WIDTH - 2 * M));
+}
+
 /** The bean name as wrapped lines at a size that fits; a word too long for a line shrinks the size first. */
 export function beanLayout(bean: string): { size: number; lines: string[] } {
   const maxWidth = RECEIPT_WIDTH - 2 * M;
@@ -143,7 +148,7 @@ class Svg {
   rule(gap = 8) { this.y += gap; this.line(M + 4, this.y, RECEIPT_WIDTH - M - 4, this.y, 2); this.y += gap; }
   raw(s: string) { this.parts.push(s); }
   centered(s: string, size: number, weight = 400, lineGap = 6) {
-    for (const l of wrap(s, size, RECEIPT_WIDTH - 2 * M)) { this.y += size; this.text(RECEIPT_WIDTH / 2, this.y, l, size, { weight, anchor: "middle" }); this.y += lineGap; }
+    for (const l of centeredLines(s, size)) { this.y += size; this.text(RECEIPT_WIDTH / 2, this.y, l, size, { weight, anchor: "middle" }); this.y += lineGap; }
   }
   render(): string {
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${RECEIPT_WIDTH}" height="${Math.ceil(this.y)}" viewBox="0 0 ${RECEIPT_WIDTH} ${Math.ceil(this.y)}" font-family="Inter" fill="#000"><rect width="100%" height="100%" fill="#fff"/>${this.parts.join("")}</svg>`;

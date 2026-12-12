@@ -314,6 +314,7 @@
   "receipt.greetings": "Vlastní hlášky (jedna na řádek; prázdné = vestavěné)",
   "receipt.greetings_ph": "Život je příliš krátký na špatné espresso.",
   "receipt.web_url": "Adresa webu pro QR kód",
+  "receipt.break_hint": "Znak | v textu vynutí na účtence zalomení řádku.",
   "receipt.show_chart": "Graf",
   "receipt.show_qr": "QR kód",
   "receipt.preview": "Náhled poslední účtenky",
