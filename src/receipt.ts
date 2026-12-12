@@ -106,9 +106,12 @@ const T: Record<Lang, Record<string, string>> = {
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const num = (v: number | null | undefined, d = 1) => (v == null ? "–" : v.toFixed(d));
 
-/** Rough wrap for centred lines; Inter averages ~0.5 em per character. */
-function wrap(text: string, size: number, maxWidth: number): string[] {
-  const perChar = size * 0.52;
+/**
+ * Rough wrap for centred lines; Inter averages ~0.5 em per character
+ * (`em` raises that for semi-bold, which is wider).
+ */
+function wrap(text: string, size: number, maxWidth: number, em = 0.52): string[] {
+  const perChar = size * em;
   const max = Math.max(8, Math.floor(maxWidth / perChar));
   const words = text.split(" ");
   const lines: string[] = [];
@@ -118,6 +121,14 @@ function wrap(text: string, size: number, maxWidth: number): string[] {
   }
   if (line) lines.push(line);
   return lines;
+}
+
+/** The bean name as wrapped lines at a size that fits; a word too long for a line shrinks the size first. */
+export function beanLayout(bean: string): { size: number; lines: string[] } {
+  const maxWidth = RECEIPT_WIDTH - 2 * M;
+  let size = 22;
+  while (size > 15 && bean.split(" ").some((w) => w.length * size * 0.6 > maxWidth)) size -= 1;
+  return { size, lines: wrap(bean, size, maxWidth, 0.6) };
 }
 
 class Svg {
@@ -281,8 +292,15 @@ export async function renderShotReceipt(db: DatabaseSync, shotId: number, lang: 
   svg.rule();
 
   if (c.bean) {
-    svg.y += 20; svg.text(RECEIPT_WIDTH / 2, svg.y, c.bean, 22, { weight: 600, anchor: "middle" });
-    if (c.roaster) { svg.y += 18; svg.text(RECEIPT_WIDTH / 2, svg.y, c.roaster, 15, { anchor: "middle" }); }
+    // A long name wraps instead of running off the paper; a single word too
+    // long for a line (no spaces to break at) gets a smaller size first.
+    const { size, lines } = beanLayout(c.bean);
+    for (const l of lines) {
+      svg.y += size + 2; svg.text(RECEIPT_WIDTH / 2, svg.y, l, size, { weight: 600, anchor: "middle" });
+    }
+    if (c.roaster) {
+      for (const l of wrap(c.roaster, 15, RECEIPT_WIDTH - 2 * M, 0.56)) { svg.y += 18; svg.text(RECEIPT_WIDTH / 2, svg.y, l, 15, { anchor: "middle" }); }
+    }
     svg.y += 6;
   }
 
