@@ -446,7 +446,7 @@ transition must not reset the description or the selected flag.
 | `GAGGIMATE_HA_DISCOVERY` | `homeassistant` | Home Assistant's MQTT discovery prefix. |
 | `GAGGIMATE_READY_PCT` | `85` | Warm-up percent at which *Machine ready* turns on. |
 | `GAGGIMATE_PRINTER_MAC` | unset | Bluetooth address of the receipt printer (the UI can override it). |
-| `GAGGIMATE_LANG` | `en` | Receipt language, `cs` or `en`. |
+| `GAGGIMATE_LANG` | `en` | Receipt language, `cs`, `en` or `pl`. When set, it is also the web UI's default language (a browser's own choice, via the UI button, wins). |
 | `GAGGIMATE_WEB_URL` | unset | Public base URL of the web UI; receipts then carry a QR code to the shot. |
 | `GAGGIMATE_ANTHROPIC_KEY` | unset | Anthropic API key; set, it enables the in-app assistant and receipt captions. `ANTHROPIC_API_KEY` is read too. |
 | `GAGGIMATE_ASSISTANT_MODEL` | `claude-opus-5` | Claude model for the assistant and captions. |

@@ -34,7 +34,7 @@ export async function renderSettings(view) {
               <div id="printer-found"></div>
               <label class="row"><input type="checkbox" id="printer-auto" ${ps.print_each_shot ? "checked" : ""}> ${t("printer.auto")}</label>
               <div class="grid cols-2">
-                <div class="field"><label>${t("printer.lang")}</label><select id="printer-lang"><option value="cs" ${ps.lang === "cs" ? "selected" : ""}>Čeština</option><option value="en" ${ps.lang === "en" ? "selected" : ""}>English</option></select></div>
+                <div class="field"><label>${t("printer.lang")}</label><select id="printer-lang"><option value="cs" ${ps.lang === "cs" ? "selected" : ""}>Čeština</option><option value="en" ${ps.lang === "en" ? "selected" : ""}>English</option><option value="pl" ${ps.lang === "pl" ? "selected" : ""}>Polski</option></select></div>
                 <div class="field"><label>${t("printer.intensity")}</label><input type="number" id="printer-intensity" min="0" max="255" value="${ps.intensity}"></div>
               </div>
               <div class="row"><button class="btn primary sm" id="printer-save">${t("printer.save")}</button></div>

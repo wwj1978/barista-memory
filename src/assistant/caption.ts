@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { DatabaseSync } from "node:sqlite";
 import { config } from "../config.js";
+import { LANG_NAME } from "../lang.js";
 import { loadArchivedShot } from "../shots.js";
 import { verdictFor } from "../dialin.js";
 import { getAnalysis } from "../anomaly.js";
@@ -58,7 +59,7 @@ export async function suggestCaption(db: DatabaseSync, shotId: number, options: 
   if (!assistantEnabled()) return { ok: false, code: "ASSISTANT_OFF", message: "No Anthropic API key configured" };
   const facts = factsFor(db, shotId);
   if (!facts) return { ok: false, code: "SHOT_NOT_FOUND", message: `Shot ${shotId} is not in the archive` };
-  const lang = printerSettings(db).lang === "cs" ? "Czech" : "English";
+  const lang = LANG_NAME[printerSettings(db).lang];
   try {
     const response = await anthropicClient().messages.create(
       {

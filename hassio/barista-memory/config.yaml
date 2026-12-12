@@ -1,5 +1,5 @@
 name: "Barista Memory (PD01)"
-version: "0.8.0-pd01.5"
+version: "0.8.0-pd01.6"
 slug: barista_memory_pd01
 description: Shot archive and brewing context for a GaggiMate espresso machine
 url: https://github.com/biokys/barista-memory
@@ -52,5 +52,6 @@ schema:
   mcp_token: password?
   printer_device: str?
   printer_width: int(192,832)?
+  language: list(cs|en|pl)?
   anthropic_api_key: password?
   assistant_model: str?

@@ -6,6 +6,7 @@ import { initWasm, Resvg } from "@resvg/resvg-wasm";
 import QRCode from "qrcode";
 import type { DatabaseSync } from "node:sqlite";
 import { config } from "./config.js";
+import { LOCALE, type Lang } from "./lang.js";
 import { loadArchivedShot } from "./shots.js";
 import { maintenanceStatus } from "./maintenance.js";
 import { verdictFor } from "./dialin.js";
@@ -41,7 +42,7 @@ function ensureWasm(): Promise<void> {
   return wasmReady;
 }
 
-const GREETINGS: Record<"cs" | "en", string[]> = {
+const GREETINGS: Record<Lang, string[]> = {
   cs: [
     "Život je příliš krátký na špatné espresso.",
     "Nejdřív káva, pak povinnosti.",
@@ -73,15 +74,33 @@ const GREETINGS: Record<"cs" | "en", string[]> = {
     "If it were easy, it would be tea.",
     "We measure pressure, temperature and flow. Not you.",
   ],
+  pl: [
+    "Życie jest za krótkie na złe espresso.",
+    "Najpierw kawa, potem obowiązki.",
+    "9 barów ciśnienia, zero stresu.",
+    "Mielę, więc jestem.",
+    "Espresso: mała paczka wielkiego szczęścia.",
+    "Dobry shot pozna barista, świetny — gość.",
+    "Kawa jest odpowiedzią. Nie pytaj o pytanie.",
+    "Decaf to tylko ciepły, brązowy zawód.",
+    "Więcej danych niż na ostatniej rozmowie o pracę.",
+    "Barista był robotem. Smak to już twoja sprawa.",
+    "Paragon dłuższy niż moja lista hobby.",
+    "Gdyby to było łatwe, byłaby to herbata.",
+    "Mierzymy ciśnienie, temperaturę i przepływ. Ciebie nie.",
+  ],
 };
 
-const T: Record<"cs" | "en", Record<string, string>> = {
+const T: Record<Lang, Record<string, string>> = {
   cs: { title: "ESPRESSO", grind: "Mletí", dose: "Dávka", cup: "V šálku", ratio: "poměr", time: "Čas", preinf: "preinfuze", temp: "Teplota", target: "cíl", peak: "Špička", decline: "pokles", machine: "Stroj", warm: "nahřátí", pressure: "tlak (bar)", flow: "průtok (ml/s)", thanks: "Děkujeme za návštěvu!", due: "Údržba po termínu:", backflush: "proplach", cafiza: "Cafiza", descale: "odvápnění", water_filter: "filtr vody", gasket: "těsnění", test: "Zkušební tisk", unrated: "",
     next: "Příště", on_target: "tak akorát, nic neměň", too_fast_small: "o kousek jemněji", too_fast_large: "výrazně jemněji", too_slow_small: "o kousek hruběji", too_slow_large: "výrazně hruběji", ratio_low: "nech téct o něco déle", ratio_high: "zastav o něco dřív",
     watch: "Pozor", channeling: "channeling", choked: "ucpaný puk", low_pressure: "nízký tlak", temperature_unstable: "kolísá teplota", off_pattern: "jiný průběh než obvykle" },
   en: { title: "ESPRESSO", grind: "Grind", dose: "Dose", cup: "In the cup", ratio: "ratio", time: "Time", preinf: "preinfusion", temp: "Temperature", target: "target", peak: "Peak", decline: "decline", machine: "Machine", warm: "warm-up", pressure: "pressure (bar)", flow: "flow (ml/s)", thanks: "Thank you for visiting!", due: "Maintenance overdue:", backflush: "backflush", cafiza: "Cafiza", descale: "descaling", water_filter: "water filter", gasket: "gasket", test: "Test print", unrated: "",
     next: "Next time", on_target: "spot on, change nothing", too_fast_small: "a touch finer", too_fast_large: "much finer", too_slow_small: "a touch coarser", too_slow_large: "much coarser", ratio_low: "let it run a little longer", ratio_high: "stop a little earlier",
     watch: "Watch out", channeling: "channeling", choked: "choked puck", low_pressure: "low pressure", temperature_unstable: "unstable temperature", off_pattern: "unlike the usual curve" },
+  pl: { title: "ESPRESSO", grind: "Mielenie", dose: "Dawka", cup: "W filiżance", ratio: "proporcja", time: "Czas", preinf: "preinfuzja", temp: "Temperatura", target: "cel", peak: "Szczyt", decline: "spadek", machine: "Ekspres", warm: "nagrzanie", pressure: "ciśnienie (bar)", flow: "przepływ (ml/s)", thanks: "Dziękujemy za wizytę!", due: "Serwis po terminie:", backflush: "płukanie", cafiza: "Cafiza", descale: "odkamienianie", water_filter: "filtr wody", gasket: "uszczelka", test: "Wydruk próbny", unrated: "",
+    next: "Następnym razem", on_target: "w sam raz, nic nie zmieniaj", too_fast_small: "odrobinę drobniej", too_fast_large: "znacznie drobniej", too_slow_small: "odrobinę grubiej", too_slow_large: "znacznie grubiej", ratio_low: "pozwól płynąć trochę dłużej", ratio_high: "zakończ trochę wcześniej",
+    watch: "Uwaga", channeling: "channeling", choked: "zatkany krążek", low_pressure: "niskie ciśnienie", temperature_unstable: "niestabilna temperatura", off_pattern: "inny przebieg niż zwykle" },
 };
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -234,13 +253,13 @@ export async function rasterise(svgText: string, targetWidth = RECEIPT_WIDTH): P
 }
 
 /** The receipt for an archived shot. */
-export async function renderShotReceipt(db: DatabaseSync, shotId: number, lang: "cs" | "en" = config.lang): Promise<Receipt | null> {
+export async function renderShotReceipt(db: DatabaseSync, shotId: number, lang: Lang = config.lang): Promise<Receipt | null> {
   const loaded = loadArchivedShot(db, shotId, true);
   if (!loaded) return null;
   const { context: c, shot } = loaded;
   const t = T[lang];
   const o = receiptOptions(db);
-  const locale = lang === "cs" ? "cs-CZ" : "en-GB";
+  const locale = LOCALE[lang];
   const svg = new Svg();
 
   svg.y = 4;
@@ -336,7 +355,7 @@ export async function renderShotReceipt(db: DatabaseSync, shotId: number, lang: 
 }
 
 /** A short strip to check the printer without a shot. */
-export async function renderTestReceipt(lang: "cs" | "en" = config.lang, db?: DatabaseSync): Promise<Receipt> {
+export async function renderTestReceipt(lang: Lang = config.lang, db?: DatabaseSync): Promise<Receipt> {
   const name = db ? receiptOptions(db).cafe_name : "";
   const svg = new Svg();
   svg.y = 4;
@@ -344,7 +363,7 @@ export async function renderTestReceipt(lang: "cs" | "en" = config.lang, db?: Da
   svg.y += 104;
   svg.text(RECEIPT_WIDTH / 2, svg.y, name || "barista-memory", 26, { weight: 600, anchor: "middle" });
   svg.y += 24;
-  svg.text(RECEIPT_WIDTH / 2, svg.y, `${T[lang].test} · ${new Date().toLocaleString(lang === "cs" ? "cs-CZ" : "en-GB")}`, 14, { anchor: "middle" });
+  svg.text(RECEIPT_WIDTH / 2, svg.y, `${T[lang].test} · ${new Date().toLocaleString(LOCALE[lang])}`, 14, { anchor: "middle" });
   svg.y += 12;
   svg.rule();
   svg.centered(GREETINGS[lang][Math.floor(Date.now() / 1000) % GREETINGS[lang].length], 16);

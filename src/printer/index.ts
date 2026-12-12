@@ -1,6 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { config } from "../config.js";
 import { getSetting, setSetting } from "../settings.js";
+import { asLang, type Lang } from "../lang.js";
 import { renderShotReceipt, renderTestReceipt, renderNoteReceipt, checkNote, receiptOptions, rasterise, type Note, type Receipt, type ReceiptOptions } from "../receipt.js";
 import { connect, scan, bluetoothAvailable, type FoundDevice } from "./bluez.js";
 import { Mxw01, packRows, CONTROL_UUID, DATA_UUID, NOTIFY_UUID, DEFAULT_INTENSITY, type PrinterStatus } from "./mxw01.js";
@@ -20,7 +21,7 @@ export interface PrinterSettings {
   device: string;
   print_each_shot: boolean;
   intensity: number;
-  lang: "cs" | "en";
+  lang: Lang;
   receipt: ReceiptOptions;
 }
 
@@ -30,7 +31,7 @@ export function printerSettings(db: DatabaseSync): PrinterSettings {
     device: getSetting(db, "printer_device", config.printerDevice).trim(),
     print_each_shot: getSetting(db, "print_each_shot", "0") === "1",
     intensity: Number(getSetting(db, "print_intensity", String(DEFAULT_INTENSITY))),
-    lang: (getSetting(db, "receipt_lang", config.lang) === "cs" ? "cs" : "en"),
+    lang: asLang(getSetting(db, "receipt_lang", config.lang), config.lang),
     receipt: receiptOptions(db),
   };
 }
@@ -54,7 +55,7 @@ export function updatePrinterSettings(db: DatabaseSync, change: SettingsChange):
   if (change.device !== undefined) setSetting(db, "printer_device", change.device ? change.device.trim() : null);
   if (change.print_each_shot !== undefined) setSetting(db, "print_each_shot", change.print_each_shot ? "1" : "0");
   if (change.intensity !== undefined) setSetting(db, "print_intensity", String(Math.max(0, Math.min(255, Math.round(change.intensity)))));
-  if (change.lang !== undefined) setSetting(db, "receipt_lang", change.lang === "cs" ? "cs" : "en");
+  if (change.lang !== undefined) setSetting(db, "receipt_lang", asLang(change.lang, config.lang));
   return printerSettings(db);
 }
 

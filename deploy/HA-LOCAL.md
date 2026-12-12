@@ -13,6 +13,20 @@ export it for the session:
 export HA_SSH=hassio     # an alias in ~/.ssh/config; the SSH add-on logs in as root
 ```
 
+## Short version
+
+Commit, push, bump `version` in `hassio/barista-memory/config.yaml`, then:
+
+```bash
+scripts/deploy-ha.sh --dry-run   # what would be sent
+scripts/deploy-ha.sh             # send it and update the add-on
+```
+
+It refuses an unclean or unpushed tree, sends only committed files, and
+updates (or, with an unchanged version, rebuilds) the add-on. `HA_SSH`
+(default `hassio`), `HA_ADDON_DIR` and `HA_ADDON_SLUG` can be set in `.env`.
+The steps below are what it does, by hand.
+
 ## Every time
 
 1. **Commit and push first.** The tree you deploy should be one you can get

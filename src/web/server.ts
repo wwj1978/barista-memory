@@ -6,6 +6,7 @@ import { createReadStream, existsSync } from "node:fs";
 import { extname, join, normalize, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { config } from "../config.js";
+import { asLang } from "../lang.js";
 import { openDatabase, currentSetup, type ShotContextRow } from "../db/db.js";
 import { listProfiles, getProfile, fetchRawSettings } from "../device/client.js";
 import { renderShotReceipt } from "../receipt.js";
@@ -77,7 +78,7 @@ const VERSION = (() => {
   if (!commit) {
     try { commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim(); } catch {}
   }
-  return { version, commit, node: process.version };
+  return { version, commit, node: process.version, lang: config.langDefault };
 })();
 
 /** Third-party assets served straight from node_modules, so nothing is copied at build. */
@@ -437,7 +438,7 @@ route("POST", "/api/assistant/conversations/:id/messages", async (req, res, p) =
     db,
     Number(p.id),
     text,
-    { shotId: body.shot_id != null ? Number(body.shot_id) : null, lang: body.lang === "en" ? "en" : "cs" },
+    { shotId: body.shot_id != null ? Number(body.shot_id) : null, lang: asLang(body.lang, "cs") },
     send,
     abort.signal
   );

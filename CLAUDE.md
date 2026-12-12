@@ -312,7 +312,7 @@ thin JSON translation of `shots.ts`, `profiles.ts`, `stats.ts`, `events.ts`,
 logic in those modules, never in a route or a tool handler, or the two will
 drift. `web/` has no build step and no framework on purpose — it is served
 straight from the checkout, with uPlot and Inter coming from `node_modules`.
-Dictionaries in `web/i18n/` must stay key-for-key identical (a one-line
+Dictionaries in `web/i18n/` (cs, en, pl) must stay key-for-key identical (a one-line
 python check in the git log shows how).
 
 ## Two measurement caveats to keep repeating
@@ -355,7 +355,10 @@ names the HA add-on's `{arch}` needs). The add-on lives in `hassio/` with
 `repository.yaml` at the root, so this repo is also the add-on repository;
 bump `hassio/barista-memory/config.yaml`'s `version` with each tag.
 
-Deploy to the server: **commit, push, `npm run deploy`** (`scripts/deploy.sh`,
+Deploy to the Home Assistant add-on: **commit, push, bump `version` in
+`hassio/barista-memory/config.yaml`, `scripts/deploy-ha.sh`** (`deploy/HA-LOCAL.md`).
+
+Deploy to the old Pi server: **commit, push, `npm run deploy`** (`scripts/deploy.sh`,
 host and path from `.env`). The server is a git checkout of `origin/main`; the
 script refuses an unclean or unpushed tree here and refuses to pull over local
 edits there. Do not tar files over — that is how the old vendored copies drifted.

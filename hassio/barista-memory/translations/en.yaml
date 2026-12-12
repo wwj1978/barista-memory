@@ -26,6 +26,9 @@ configuration:
   printer_device:
     name: USB printer device (optional)
     description: Device file of an ESC/POS receipt printer, e.g. /dev/usb/lp0. When set, it is used instead of the Bluetooth printer. Empty = Bluetooth.
+  language:
+    name: Language (optional)
+    description: Default language of the web UI and of printed receipts. Empty = the UI follows the browser and receipts are English. The UI button and the receipt setting override it.
   printer_width:
     name: Printer width (dots)
     description: 576 for 80 mm paper, 384 for 58 mm. Used with the USB printer only.

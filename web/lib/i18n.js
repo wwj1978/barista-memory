@@ -1,15 +1,35 @@
 // Tiny i18n: dictionaries are flat JSON keyed by dotted paths, with {name}
-// placeholders. The language is remembered per browser; the default follows
-// the browser's own preference with Czech as the fallback.
+// placeholders. The language is remembered per browser. Without a choice yet
+// it is the server's language option (add-on: language), when one was set,
+// then the browser's own preference, with Czech as the last fallback.
+
+export const LANGS = ["cs", "en", "pl"];
+const LOCALES = { cs: "cs-CZ", en: "en-GB", pl: "pl-PL" };
 
 let dict = {};
 let lang = "cs";
 
+async function serverLang() {
+  try {
+    const res = await fetch("api/version", { cache: "no-cache" });
+    const { lang: l } = await res.json();
+    return LANGS.includes(l) ? l : null;
+  } catch { return null; }
+}
+
+function browserLang() {
+  const l = navigator.language?.slice(0, 2);
+  return LANGS.includes(l) ? l : "cs";
+}
+
 export async function initI18n() {
   const saved = localStorage.getItem("lang");
-  lang = saved || (navigator.language?.startsWith("en") ? "en" : "cs");
+  lang = LANGS.includes(saved) ? saved : (await serverLang()) || browserLang();
   await load();
 }
+
+/** The language after this one, for the toggle button. */
+export function nextLang() { return LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]; }
 
 async function load() {
   const res = await fetch(`i18n/${lang}.json`, { cache: "no-cache" });
@@ -36,4 +56,4 @@ export function t(key, vars = {}) {
 }
 
 /** Locale for Intl formatting, from the UI language. */
-export function locale() { return lang === "cs" ? "cs-CZ" : "en-GB"; }
+export function locale() { return LOCALES[lang]; }

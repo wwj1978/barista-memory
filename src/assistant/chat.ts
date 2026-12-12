@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { DatabaseSync } from "node:sqlite";
 import { config } from "../config.js";
+import type { Lang } from "../lang.js";
 import { currentSetup } from "../db/db.js";
 import { printerSettings } from "../printer/index.js";
 import { grinderPreferences, describeGrinder } from "../grinder.js";
@@ -46,7 +47,7 @@ const busy = new Set<number>();
 
 export interface TurnContext {
   shotId: number | null;
-  lang: "cs" | "en";
+  lang: Lang;
 }
 
 /**

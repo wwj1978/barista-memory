@@ -1,3 +1,5 @@
+import { LANGS, asLang, type Lang } from "./lang.js";
+
 // Every deployment-specific value comes from the environment, so the same build
 // runs against the machine, against a spare one, or against a test fixture.
 
@@ -38,8 +40,10 @@ export const config = {
   haDiscoveryPrefix: process.env.GAGGIMATE_HA_DISCOVERY ?? "homeassistant",
   /** Bearer token for MCP over HTTP at /mcp on the web port; unset = endpoint off. */
   mcpToken: process.env.GAGGIMATE_MCP_TOKEN ?? "",
-  /** Language of printed receipts: "cs" or "en". */
-  lang: process.env.GAGGIMATE_LANG === "cs" ? "cs" : "en",
+  /** Language of printed receipts: "cs", "en" or "pl"; "en" when unset. */
+  lang: asLang(process.env.GAGGIMATE_LANG, "en"),
+  /** The same option when it was set on purpose: the web UI then opens in it instead of following the browser. */
+  langDefault: LANGS.includes(process.env.GAGGIMATE_LANG as Lang) ? (process.env.GAGGIMATE_LANG as Lang) : null,
   /** Public base URL of the web UI, for the QR code on receipts; unset = no QR. */
   webUrl: (process.env.GAGGIMATE_WEB_URL ?? "").replace(/\/$/, ""),
   /** Bluetooth address of the receipt printer (MXW01 class). Settings in the DB override. */

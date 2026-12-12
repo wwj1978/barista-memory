@@ -2,7 +2,7 @@
 // a hash router and a handful of helpers is all it takes, and nothing here
 // needs a build step on the server.
 
-import { t, initI18n, currentLang, setLang } from "./lib/i18n.js";
+import { t, initI18n, currentLang, setLang, nextLang } from "./lib/i18n.js";
 import { api } from "./lib/api.js";
 import { watchLive } from "./lib/live.js";
 import { renderNow } from "./views/now.js";
@@ -123,7 +123,7 @@ async function pollLive() {
 }
 
 document.getElementById("lang").addEventListener("click", () => {
-  setLang(currentLang() === "cs" ? "en" : "cs");
+  setLang(nextLang());
   document.getElementById("lang").textContent = currentLang().toUpperCase();
   document.documentElement.lang = currentLang();
   document.getElementById("theme").title = t("theme.title");
