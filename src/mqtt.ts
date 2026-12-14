@@ -9,6 +9,7 @@ import { printShot, printerSettings } from "./printer/index.js";
 import { currentStock } from "./coffeeStats.js";
 import { getAnalysis } from "./anomaly.js";
 import type { ShotContextRow } from "./db/db.js";
+import { nullableNumber } from "./mqttTemplates.js";
 
 /**
  * Home Assistant integration over MQTT.
@@ -87,7 +88,7 @@ export function startMqtt(db: DatabaseSync, version: string, log: (line: string)
   const discovery = [
     entity("sensor", "warmup", {
       name: "Machine warm-up", icon: "mdi:thermometer-lines", unit_of_measurement: "%", state_class: "measurement",
-      value_template: "{{ value_json.settledness if value_json.settledness is not none else 'unknown' }}", ...alwaysAvailability,
+      value_template: nullableNumber("value_json.settledness"), ...alwaysAvailability,
     }),
     entity("binary_sensor", "ready", {
       name: "Machine ready", icon: "mdi:coffee-maker-check",
@@ -95,7 +96,7 @@ export function startMqtt(db: DatabaseSync, version: string, log: (line: string)
     }),
     entity("sensor", "minutes_to_ready", {
       name: "Minutes to ready", icon: "mdi:timer-sand", unit_of_measurement: "min", device_class: "duration",
-      value_template: "{{ value_json.minutes_to_ready if value_json.minutes_to_ready is not none else 'unknown' }}",
+      value_template: nullableNumber("value_json.minutes_to_ready"),
       json_attributes_topic: stateTopic,
       json_attributes_template: "{{ {'from_cold_min': value_json.minutes_to_ready_from_cold, 'ready_pct': value_json.ready_pct, 'boiler_heatup_s': value_json.boiler_heatup_s} | tojson }}",
       ...alwaysAvailability,
@@ -127,7 +128,7 @@ export function startMqtt(db: DatabaseSync, version: string, log: (line: string)
     }),
     entity("sensor", "heating_for", {
       name: "Heating for", device_class: "duration", unit_of_measurement: "s", icon: "mdi:timer-outline",
-      value_template: "{{ value_json.heating_for_s if value_json.heating_for_s is not none else 'unknown' }}", ...liveAvailability,
+      value_template: nullableNumber("value_json.heating_for_s"), ...liveAvailability,
     }),
     entity("sensor", "last_shot", {
       name: "Last shot", icon: "mdi:coffee",
@@ -141,12 +142,12 @@ export function startMqtt(db: DatabaseSync, version: string, log: (line: string)
     }),
     entity("sensor", "coffee_remaining", {
       name: "Coffee remaining", icon: "mdi:sack", unit_of_measurement: "g", state_class: "measurement",
-      value_template: "{{ value_json.coffee.remaining_g if value_json.coffee and value_json.coffee.remaining_g is not none else 'unknown' }}",
+      value_template: nullableNumber("value_json.coffee.remaining_g", "value_json.coffee"),
       json_attributes_topic: stateTopic, json_attributes_template: "{{ (value_json.coffee or {}) | tojson }}", ...alwaysAvailability,
     }),
     entity("sensor", "coffee_days_left", {
       name: "Coffee days left", icon: "mdi:calendar-clock", unit_of_measurement: "d",
-      value_template: "{{ value_json.coffee.days_left if value_json.coffee and value_json.coffee.days_left is not none else 'unknown' }}", ...alwaysAvailability,
+      value_template: nullableNumber("value_json.coffee.days_left", "value_json.coffee"), ...alwaysAvailability,
     }),
     entity("binary_sensor", "coffee_low", {
       name: "Coffee running low", icon: "mdi:sack-percent",
@@ -154,7 +155,7 @@ export function startMqtt(db: DatabaseSync, version: string, log: (line: string)
     }),
     entity("sensor", "shots_since_backflush", {
       name: "Shots since backflush", icon: "mdi:counter", state_class: "total",
-      value_template: "{{ value_json.maintenance.backflush_shots if value_json.maintenance.backflush_shots is not none else 'unknown' }}", ...alwaysAvailability,
+      value_template: nullableNumber("value_json.maintenance.backflush_shots"), ...alwaysAvailability,
     }),
   ];
 
