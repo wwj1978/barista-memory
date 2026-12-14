@@ -12,7 +12,7 @@ import { preinfusionPhasesOf, snapshotForShot } from "./profileSnapshots.js";
  * recomputes every row at start, the same way stable weights are re-derived.
  */
 
-export const ANALYSIS_VERSION = 3;
+export const ANALYSIS_VERSION = 4;
 
 export type Flag = "channeling" | "choked" | "low_pressure" | "temperature_unstable" | "off_pattern";
 
@@ -81,7 +81,18 @@ function mainWindow(c: ReturnType<typeof curveOf>): [number, number] {
   return [c.preinfusion_s, end];
 }
 
-function ownFlags(c: ReturnType<typeof curveOf>): Flag[] {
+/**
+ * Where channel detection may start. Profiles often fill the puck at high
+ * pressure and then let it drip with the pump backed off; that planned fall,
+ * with the first drops arriving, looks exactly like a channel opening.
+ */
+function channelStart(phases: Phase[], from: number): number {
+  return phases
+    .filter((p) => /fill|soak|bloom|drip|pre-?infus/i.test(p.name))
+    .reduce((t, p) => Math.max(t, p.start_time_seconds + p.duration_seconds), from);
+}
+
+export function ownFlags(c: ReturnType<typeof curveOf>): Flag[] {
   const flags: Flag[] = [];
   const [from, to] = mainWindow(c);
   const main = c.points.filter((p) => p.time_seconds >= from && p.time_seconds <= to);
@@ -90,15 +101,17 @@ function ownFlags(c: ReturnType<typeof curveOf>): Flag[] {
   if ((c.first_drip_s == null || c.first_drip_s > CHOKED_FIRST_DRIP_S) && c.duration_s > CHOKED_FIRST_DRIP_S) flags.push("choked");
 
   // Channeling: compare each sample with the ones up to CHANNEL_WINDOW_S before it.
-  if (main.length > 4 && !flags.includes("low_pressure")) {
-    for (let i = 1; i < main.length; i++) {
-      const now = main[i];
+  const channelFrom = channelStart(c.phases, from);
+  const settled = main.filter((p) => p.time_seconds >= channelFrom);
+  if (settled.length > 4 && !flags.includes("low_pressure")) {
+    for (let i = 1; i < settled.length; i++) {
+      const now = settled[i];
       if (now.pressure_bar < LOW_PRESSURE_BAR) continue;
-      for (let j = i - 1; j >= 0 && now.time_seconds - main[j].time_seconds <= CHANNEL_WINDOW_S; j--) {
-        const then = main[j];
+      for (let j = i - 1; j >= 0 && now.time_seconds - settled[j].time_seconds <= CHANNEL_WINDOW_S; j--) {
+        const then = settled[j];
         if (then.pressure_bar - now.pressure_bar >= CHANNEL_DROP_BAR && now.flow_ml_s - then.flow_ml_s >= CHANNEL_FLOW_RISE) {
           flags.push("channeling");
-          i = main.length; // one finding is enough
+          i = settled.length; // one finding is enough
           break;
         }
       }
