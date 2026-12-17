@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { summariseShot } from "../shotSummary.js";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { CallToolRequestSchema, ListToolsRequestSchema, type Tool } from "@modelcontextprotocol/sdk/types.js";
 import { config } from "../config.js";
@@ -274,7 +275,8 @@ export const TOOLS: Tool[] = [
     name: "get_archived_shot",
     description:
       "Get one archived shot in full: its curve (temperature, pressure, flow, weight over time), its phases, " +
-      "and the brewing context. Works for shots no longer on the machine.",
+      "and the brewing context, plus a `summary` of plain-English lines (bean, grind, cup, time, temperature, peak, era, machine warm-up, curve flags, next-time advice) " +
+      "matching the shot page. Works for shots no longer on the machine.",
     inputSchema: {
       type: "object",
       properties: {
@@ -686,7 +688,10 @@ export async function callTool(db: DatabaseSync, name: string, args: ToolArgs): 
           if (record && record.kind !== "shot") return fail(`Shot ${args!.shot_id} is archived but classified as ${record.kind}, not a coffee; set_shot_kind can change that`, "SHOT_EXCLUDED");
           return fail(`Shot ${args!.shot_id} is not in the archive`, "SHOT_NOT_FOUND");
         }
-        return ok({ ...loaded, era: eraOf(db, loaded.context.started_at), verdict: verdictFor(db, loaded.context), analysis: getAnalysis(db, loaded.context.id) });
+        const era = eraOf(db, loaded.context.started_at);
+        const verdict = verdictFor(db, loaded.context);
+        const analysis = getAnalysis(db, loaded.context.id);
+        return ok({ summary: summariseShot({ ...loaded, era, verdict, analysis }), ...loaded, era, verdict, analysis });
       }
 
       case "list_profiles": {
